@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 240 10% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 4%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%;
+    --accent: 240 5% 96%;
+    --accent-foreground: 240 6% 10%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 243 75% 59%;
+    --sidebar: 240 5% 98%;
+    --radius: 0.625rem;
+  }
+
+  .dark {
+    --background: 240 6% 4%;
+    --foreground: 0 0% 98%;
+    --card: 240 5% 7%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 5% 7%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 239 84% 71%;
+    --primary-foreground: 240 6% 6%;
+    --secondary: 240 4% 12%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 4% 12%;
+    --muted-foreground: 240 5% 63%;
+    --accent: 240 4% 14%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 63% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 4% 14%;
+    --input: 240 4% 16%;
+    --ring: 239 84% 71%;
+    --sidebar: 240 6% 5.5%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  ::selection {
+    @apply bg-primary/25;
+  }
+}
+
+@layer utilities {
+  /* Thin, unobtrusive scrollbars everywhere (Linear-style). */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.25) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.25);
+    border-radius: 9999px;
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-indigo-400 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent;
+  }
+
+  .glow {
+    box-shadow: 0 0 120px 40px hsl(var(--primary) / 0.12);
+  }
+}
+
+/* Markdown body rendered from AI output & task descriptions. */
+.prose-devflow {
+  @apply text-sm leading-relaxed text-foreground/90;
+}
+.prose-devflow h1,
+.prose-devflow h2,
+.prose-devflow h3,
+.prose-devflow h4 {
+  @apply mb-2 mt-5 font-semibold tracking-tight text-foreground first:mt-0;
+}
+.prose-devflow h1 {
+  @apply text-xl;
+}
+.prose-devflow h2 {
+  @apply text-lg;
+}
+.prose-devflow h3 {
+  @apply text-base;
+}
+.prose-devflow p {
+  @apply mb-3;
+}
+.prose-devflow ul {
+  @apply mb-3 list-disc space-y-1 pl-5;
+}
+.prose-devflow ol {
+  @apply mb-3 list-decimal space-y-1 pl-5;
+}
+.prose-devflow code {
+  @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em];
+}
+.prose-devflow pre {
+  @apply mb-3 overflow-x-auto rounded-lg border bg-muted/50 p-3;
+}
+.prose-devflow pre code {
+  @apply bg-transparent p-0;
+}
+.prose-devflow table {
+  @apply mb-3 w-full border-collapse text-left;
+}
+.prose-devflow th {
+  @apply border-b bg-muted/50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground;
+}
+.prose-devflow td {
+  @apply border-b px-3 py-2 align-top;
+}
+.prose-devflow a {
+  @apply text-primary underline-offset-2 hover:underline;
+}
+.prose-devflow blockquote {
+  @apply mb-3 border-l-2 border-primary/50 pl-4 italic text-muted-foreground;
+}
+.prose-devflow hr {
+  @apply my-4;
+}
+.prose-devflow input[type='checkbox'] {
+  @apply mr-1.5 accent-current;
+}
