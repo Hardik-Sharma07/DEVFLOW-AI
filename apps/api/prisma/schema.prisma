@@ -1,0 +1,501 @@
+// DevFlow AI — normalized relational schema.
+// Design notes:
+// - Fractional `position` floats give O(1) kanban reordering without renumbering rows.
+// - Auth tokens (verification/reset) and refresh tokens are stored hashed.
+// - ActivityLog is an append-only event stream powering feeds and analytics.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum AuthProvider {
+  GOOGLE
+  GITHUB
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ProjectRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_UPDATED
+  COMMENT_ADDED
+  MENTION
+  DEADLINE_SOON
+  PROJECT_INVITE
+  MEMBER_JOINED
+  AI_COMPLETED
+  SYSTEM
+}
+
+enum ActivityAction {
+  PROJECT_CREATED
+  PROJECT_UPDATED
+  PROJECT_ARCHIVED
+  PROJECT_RESTORED
+  MEMBER_JOINED
+  MEMBER_LEFT
+  MEMBER_ROLE_CHANGED
+  TASK_CREATED
+  TASK_UPDATED
+  TASK_MOVED
+  TASK_COMPLETED
+  TASK_DELETED
+  TASK_ASSIGNED
+  COMMENT_ADDED
+  FILE_UPLOADED
+  SPRINT_CREATED
+  REPO_CONNECTED
+  AI_GENERATED
+}
+
+// ─────────────────────────── Auth & Users ───────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  name          String
+  username      String?   @unique
+  avatarUrl     String?
+  bio           String?
+  role          UserRole  @default(USER)
+  emailVerified Boolean   @default(false)
+  isActive      Boolean   @default(true)
+  lastSeenAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts          Account[]
+  refreshTokens     RefreshToken[]
+  authTokens        AuthToken[]
+  ownedProjects     Project[]         @relation("ProjectOwner")
+  memberships       ProjectMember[]
+  createdTasks      Task[]            @relation("TaskCreator")
+  assignedTasks     Task[]            @relation("TaskAssignee")
+  comments          Comment[]
+  notifications     Notification[]    @relation("NotificationRecipient")
+  actedNotifications Notification[]   @relation("NotificationActor")
+  sentInvitations   Invitation[]
+  files             File[]
+  activityLogs      ActivityLog[]
+  favorites         Favorite[]
+  messages          Message[]
+  messageReactions  MessageReaction[]
+  chatReads         ChatRead[]
+  connectedRepos    GithubRepository[]
+
+  @@index([email])
+  @@map("users")
+}
+
+/// Linked OAuth identities. `accessToken` for GitHub powers the repo integration.
+model Account {
+  id                String       @id @default(cuid())
+  userId            String
+  provider          AuthProvider
+  providerAccountId String
+  accessToken       String?
+  refreshToken      String?
+  username          String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@map("accounts")
+}
+
+/// Rotating refresh tokens, stored hashed. A stolen-then-reused token is detected
+/// because the previous hash no longer exists (rotation invalidates it).
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+/// Single-use tokens for email verification and password reset (stored hashed).
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+// ─────────────────────────── Projects & Teams ───────────────────────────
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  description String?
+  status      ProjectStatus @default(PLANNING)
+  priority    Priority      @default(MEDIUM)
+  tags        String[]      @default([])
+  icon        String        @default("folder")
+  color       String        @default("#6366f1")
+  dueDate     DateTime?
+  isArchived  Boolean       @default(false)
+  isTemplate  Boolean       @default(false)
+  ownerId     String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  owner        User               @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members      ProjectMember[]
+  tasks        Task[]
+  labels       Label[]
+  sprints      Sprint[]
+  invitations  Invitation[]
+  files        File[]
+  activityLogs ActivityLog[]
+  favorites    Favorite[]
+  messages     Message[]
+  chatReads    ChatRead[]
+  repositories GithubRepository[]
+
+  @@index([ownerId])
+  @@index([isArchived, status])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String      @id @default(cuid())
+  projectId String
+  userId    String
+  role      ProjectRole @default(MEMBER)
+  joinedAt  DateTime    @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+model Favorite {
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@map("favorites")
+}
+
+model Invitation {
+  id          String           @id @default(cuid())
+  email       String
+  projectId   String
+  role        ProjectRole      @default(MEMBER)
+  token       String           @unique
+  status      InvitationStatus @default(PENDING)
+  invitedById String
+  expiresAt   DateTime
+  createdAt   DateTime         @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invitedBy User    @relation(fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([email, status])
+  @@map("invitations")
+}
+
+// ─────────────────────────── Tasks ───────────────────────────
+
+model Label {
+  id        String   @id @default(cuid())
+  name      String
+  color     String   @default("#8b5cf6")
+  projectId String
+  createdAt DateTime @default(now())
+
+  project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   TaskLabel[]
+
+  @@unique([projectId, name])
+  @@map("labels")
+}
+
+model Sprint {
+  id        String   @id @default(cuid())
+  name      String
+  goal      String?
+  startDate DateTime
+  endDate   DateTime
+  projectId String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   Task[]
+
+  @@index([projectId])
+  @@map("sprints")
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  priority    Priority   @default(MEDIUM)
+  position    Float      @default(0)
+  dueDate     DateTime?
+  estimate    Float?
+  completedAt DateTime?
+  projectId   String
+  creatorId   String
+  assigneeId  String?
+  parentId    String?
+  sprintId    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator     User        @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  assignee    User?       @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  parent      Task?       @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks    Task[]      @relation("Subtasks")
+  sprint      Sprint?     @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  labels      TaskLabel[]
+  comments    Comment[]
+  attachments File[]
+
+  @@index([projectId, status, position])
+  @@index([assigneeId])
+  @@index([dueDate])
+  @@map("tasks")
+}
+
+model TaskLabel {
+  taskId  String
+  labelId String
+
+  task  Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, labelId])
+  @@map("task_labels")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  body      String
+  taskId    String
+  authorId  String
+  parentId  String?
+  mentions  String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task    Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([taskId])
+  @@map("comments")
+}
+
+// ─────────────────────────── Files ───────────────────────────
+
+model File {
+  id           String   @id @default(cuid())
+  name         String
+  url          String
+  publicId     String
+  mimeType     String
+  size         Int
+  resourceType String   @default("raw")
+  uploaderId   String
+  projectId    String?
+  taskId       String?
+  createdAt    DateTime @default(now())
+
+  uploader User     @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  project  Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task     Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([taskId])
+  @@map("files")
+}
+
+// ─────────────────────────── Chat ───────────────────────────
+
+model Message {
+  id        String   @id @default(cuid())
+  body      String
+  imageUrl  String?
+  projectId String
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author    User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reactions MessageReaction[]
+
+  @@index([projectId, createdAt])
+  @@map("messages")
+}
+
+model MessageReaction {
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId, emoji])
+  @@map("message_reactions")
+}
+
+/// Per-user read cursor per project channel — powers "seen" status cheaply.
+model ChatRead {
+  projectId  String
+  userId     String
+  lastReadAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@map("chat_reads")
+}
+
+// ─────────────────────────── Notifications & Activity ───────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  actorId   String?
+  type      NotificationType
+  title     String
+  body      String?
+  data      Json?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, read, createdAt])
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id        String         @id @default(cuid())
+  userId    String
+  projectId String?
+  taskId    String?
+  action    ActivityAction
+  data      Json?
+  createdAt DateTime       @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@index([userId, createdAt])
+  @@map("activity_logs")
+}
+
+// ─────────────────────────── GitHub ───────────────────────────
+
+model GithubRepository {
+  id            String   @id @default(cuid())
+  projectId     String
+  githubId      Int
+  owner         String
+  name          String
+  fullName      String
+  description   String?
+  url           String
+  isPrivate     Boolean  @default(false)
+  defaultBranch String   @default("main")
+  language      String?
+  stars         Int      @default(0)
+  connectedById String
+  createdAt     DateTime @default(now())
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  connectedBy User    @relation(fields: [connectedById], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, githubId])
+  @@map("github_repositories")
+}
