@@ -1,5 +1,6 @@
 # Core Computer Vision stack
 ultralytics>=8.3.0      # YOLO detection + ByteTrack tracking (installs torch)
+lap>=0.5.12             # linear assignment solver used by ByteTrack
 opencv-python>=4.9.0    # image/video I/O, drawing, preprocessing
 numpy>=1.26.0           # array math, occupancy masks
 pandas>=2.0.0           # CSV report generation

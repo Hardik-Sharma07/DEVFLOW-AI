@@ -58,9 +58,9 @@ def arrow(ax, x1, y1, x2, y2, text=None, style="-|>", color="#334155", dashed=Fa
                 color="#475569", ha="left", va="center")
 
 
-def new_axes(width, height, title):
+def new_axes(width, height, title, xmax=10):
     fig, ax = plt.subplots(figsize=(width, height))
-    ax.set_xlim(0, 10)
+    ax.set_xlim(0, xmax)
     ax.set_ylim(0, 10)
     ax.axis("off")
     ax.set_title(title, fontsize=13, weight="bold", pad=12)
@@ -180,7 +180,7 @@ def use_case():
 
 
 def sequence():
-    fig, ax = new_axes(12, 8.5, "Sequence Diagram — image analysis run")
+    fig, ax = new_axes(12, 8.5, "Sequence Diagram — image analysis run", xmax=11.6)
     actors = [
         ("User (CLI)", 0.8),
         ("main.py", 2.5),
@@ -218,7 +218,7 @@ def sequence():
 
 
 def component_diagram():
-    fig, ax = new_axes(11.5, 8.5, "Component / Class Diagram")
+    fig, ax = new_axes(11.5, 8.5, "Component / Class Diagram", xmax=10.4)
 
     comps = {
         "main": (5.4, 9.0, "main.py\n— argparse CLI\n— load_config()\n— process_image() / process_video()"),

@@ -69,9 +69,9 @@ class TestParseDetections:
         dets = parse_detections(
             boxes, confs, classes, CLASS_NAMES, min_confidence=0.1, track_ids=[7, None]
         )
-        by_conf = {d.confidence: d.track_id for d in dets}
-        assert by_conf[pytest.approx(0.9)] == 7
-        assert by_conf[pytest.approx(0.6)] is None
+        by_conf = {round(d.confidence, 1): d.track_id for d in dets}
+        assert by_conf[0.9] == 7
+        assert by_conf[0.6] is None
 
     def test_unknown_class_id_gets_placeholder_name(self):
         dets = parse_detections([[0, 0, 10, 10]], [0.8], [99], CLASS_NAMES, 0.5)

@@ -309,10 +309,10 @@ def process_video(
 def run(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
 
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     config = load_config(Path(args.config))
-    logging.basicConfig(
-        level=getattr(logging, str(config["logging"].get("level", "INFO")).upper(), logging.INFO),
-        format="%(levelname)s %(name)s: %(message)s",
+    logging.getLogger().setLevel(
+        getattr(logging, str(config["logging"].get("level", "INFO")).upper(), logging.INFO)
     )
 
     input_path = Path(args.input)
@@ -365,6 +365,7 @@ def main() -> int:
         ReportError,
         EvaluationError,
     ) as exc:
+        sys.stdout.flush()  # keep message ordering sane when output is piped
         print(f"\nError: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
