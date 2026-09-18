@@ -1,0 +1,15 @@
+# Core Computer Vision stack
+ultralytics>=8.3.0      # YOLO detection + ByteTrack tracking (installs torch)
+opencv-python>=4.9.0    # image/video I/O, drawing, preprocessing
+numpy>=1.26.0           # array math, occupancy masks
+pandas>=2.0.0           # CSV report generation
+PyYAML>=6.0             # configuration file
+matplotlib>=3.8.0       # diagram generation (docs/generate_diagrams.py)
+
+# Testing
+pytest>=8.0.0
+
+# Note: ultralytics pulls in PyTorch automatically. On a CPU-only machine
+# you can install the much smaller CPU build first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# and then run: pip install -r requirements.txt

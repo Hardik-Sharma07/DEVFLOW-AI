@@ -1,0 +1,41 @@
+# Smart Retail Shelf Monitoring System — configuration
+#
+# CLI flags (--model, --confidence, --output) override these values.
+
+model:
+  # Local .pt file or an official Ultralytics model name.
+  # Official names (yolo11n.pt, yolo11s.pt, ...) are downloaded automatically
+  # on first use. To use a custom-trained retail model, point this at its
+  # weights file, e.g. models/retail_products.pt
+  path: "yolo11n.pt"
+  # Minimum detection confidence, in (0, 1).
+  confidence: 0.5
+  # IoU threshold for non-maximum suppression (duplicate box removal).
+  iou: 0.45
+  # "cpu" or a CUDA device such as "cuda:0".
+  device: "cpu"
+
+shelf:
+  # The image is split into a rows x cols grid for low-stock analysis.
+  grid_rows: 3
+  grid_cols: 4
+  # Cells whose product pixel coverage is below this fraction are flagged
+  # as potentially empty / low-stock.
+  low_stock_threshold: 0.15
+
+video:
+  # Ultralytics tracker configuration: bytetrack.yaml or botsort.yaml.
+  tracker: "bytetrack.yaml"
+  # Process every N-th frame (1 = all frames). Larger values run faster on
+  # CPU but make tracking less reliable.
+  frame_stride: 1
+
+output:
+  # Default output directory (overridden by --output).
+  dir: "results"
+  # Include the per-detection list inside the JSON report.
+  embed_detections_in_json: true
+
+logging:
+  # DEBUG, INFO, WARNING or ERROR
+  level: "INFO"
